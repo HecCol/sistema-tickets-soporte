@@ -1,4 +1,3 @@
-// backend/src/utils/analizadorIA.js
 const PRIORIDADES = ["Baja", "Media", "Alta"];
 const TIPOS = ["Soporte General", "Problema Técnico", "Consulta", "Sugerencia"];
 
@@ -12,33 +11,35 @@ function extraerJSON(texto) {
   return JSON.parse(match[0]);
 }
 
-async function llamarGroq(prompt) {
-  if (!process.env.GROQ_API_KEY) {
-    throw new Error("Falta GROQ_API_KEY en el .env");
+async function llamarOpenRouter(prompt) {
+  if (!process.env.OPENROUTER_API_KEY) {
+    throw new Error("Falta OPENROUTER_API_KEY en el .env");
   }
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+      "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      "HTTP-Referer": "http://localhost:3001",
+      "X-Title": "Sistema Tickets Soporte"
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
+      model: "openrouter/free",
       messages: [
         {
           role: "user",
-          content: prompt,
-        },
+          content: prompt
+        }
       ],
-      max_tokens: 500,
       temperature: 0.1,
-    }),
+      max_tokens: 500
+    })
   });
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Groq respondió ${res.status}: ${err}`);
+    throw new Error(`OpenRouter respondió ${res.status}: ${err}`);
   }
 
   const data = await res.json();
@@ -70,20 +71,16 @@ Devuelve exactamente este formato:
   "tipo_sugerido": "Soporte General | Problema Técnico | Consulta | Sugerencia",
   "prioridad_sugerida": "Baja | Media | Alta",
   "urgencia_detectada": true,
-  "palabras_clave": "palabra1, palabra2, palabra3",
-  "categoria_problema": "Acceso / Red / Software / Hardware / Infraestructura / Otro",
-  "posible_causa": "explicación breve",
-  "ajusto_prioridad": true
+  "palabras_clave": "palabra1, palabra2, palabra3"
 }
 
 Reglas:
 - Si menciona caída total, producción, servidor caído, sistema detenido, múltiples usuarios afectados o algo crítico, la prioridad debe ser "Alta".
 - Si es duda informativa o mejora estética, la prioridad debe ser "Baja" o "Media".
-- "ajusto_prioridad" debe ser true solo si cambiaste la prioridad del usuario.
 - No inventes campos fuera del JSON.
 `;
 
-  const analisis = await llamarGroq(prompt);
+  const analisis = await llamarOpenRouter(prompt);
 
   return {
     tipo_sugerido: TIPOS.includes(analisis.tipo_sugerido)
@@ -94,9 +91,6 @@ Reglas:
       : prioridadUsuario,
     urgenciaDetectada: Boolean(analisis.urgencia_detectada),
     palabrasClave: limpiarTexto(analisis.palabras_clave || "", 255),
-    categoriaProblema: limpiarTexto(analisis.categoria_problema || "", 100),
-    posibleCausa: limpiarTexto(analisis.posible_causa || "", 255),
-    ajustoPrioridad: Boolean(analisis.ajusto_prioridad),
   };
 }
 

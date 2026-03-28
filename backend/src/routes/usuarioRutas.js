@@ -10,33 +10,36 @@ router.post(
   requireDepartamento,
   async (req, res) => {
     try {
-      const {
-        asunto,
-        descripcion,
-        tipo,
-        prioridad_usuario,
-        sistema_afectado
-      } = req.body;
-
+      const { asunto, descripcion, tipo, prioridad_usuario, sistema_afectado } = req.body;
       const departamento_id = req.usuario.id;
 
-      // 🔥 Ejecutar IA
-const resultadoIA = await analizarTicket({
-  asunto,
-  descripcion,
-  tipo,
-  prioridad_usuario,
-  sistema_afectado
-});
+      if (!asunto || !descripcion || !tipo || !prioridad_usuario) {
+        return res.status(400).json({ message: "Faltan campos requeridos" });
+      }
+
+      let resultadoIA = null;
       let prioridadFinal = prioridad_usuario;
       let urgencia = 0;
 
-      if (resultadoIA.urgenciaDetectada) {
-        prioridadFinal = "Alta";
-        urgencia = 1;
+      try {
+        resultadoIA = await analizarTicket({
+          asunto,
+          descripcion,
+          tipo,
+          prioridad_usuario,
+          sistema_afectado,
+        });
+
+        if (resultadoIA?.urgenciaDetectada) {
+          prioridadFinal = resultadoIA.prioridadSugerida || "Alta";
+          urgencia = 1;
+        } else if (resultadoIA?.prioridadSugerida) {
+          prioridadFinal = resultadoIA.prioridadSugerida;
+        }
+      } catch (iaError) {
+        console.error("Error IA:", iaError.message);
       }
 
-      // Insertar ticket
       const [result] = await pool.query(
         `INSERT INTO tickets
         (departamento_id, asunto, descripcion, tipo, prioridad_usuario, prioridad, sistema_afectado, urgencia_detectada)
@@ -48,49 +51,56 @@ const resultadoIA = await analizarTicket({
           tipo,
           prioridad_usuario,
           prioridadFinal,
-          sistema_afectado,
-          urgencia
+          sistema_afectado || null,
+          urgencia,
         ]
       );
 
       const ticketId = result.insertId;
 
-      // Guardar log IA
-      await pool.query(
-        `INSERT INTO log_ia
-        (ticket_id, tipo_sugerido, prioridad_sugerida, urgencia_detectada, palabras_clave)
-        VALUES (?, ?, ?, ?, ?)`,
-        [
-          ticketId,
-          tipo,
-          resultadoIA.prioridadSugerida,
-          urgencia,
-          resultadoIA.palabrasClave
-        ]
+      if (resultadoIA) {
+        await pool.query(
+          `INSERT INTO log_ia
+          (ticket_id, tipo_sugerido, prioridad_sugerida, urgencia_detectada, palabras_clave)
+          VALUES (?, ?, ?, ?, ?)`,
+          [
+            ticketId,
+            resultadoIA.tipo_sugerido || tipo,
+            resultadoIA.prioridadSugerida || prioridad_usuario,
+            urgencia,
+            resultadoIA.palabrasClave || "",
+          ]
+        );
+      }
+
+      const [[ticketCreado]] = await pool.query(
+        `SELECT t.*, d.nombre AS departamento
+         FROM tickets t
+         JOIN departamentos d ON t.departamento_id = d.id
+         WHERE t.id = ?`,
+        [ticketId]
       );
 
-      // 🔥 Obtener ticket recién creado con nombre de departamento
-const [[ticketCreado]] = await pool.query(
-  `
-  SELECT 
-    t.*,
-    d.nombre AS departamento
-  FROM tickets t
-  JOIN departamentos d ON t.departamento_id = d.id
-  WHERE t.id = ?
-  `,
-  [ticketId]
-);
-
-// 🔥 Emitir evento a todos los admins
-const io = req.app.get("io");
-io.emit("nuevoTicket", ticketCreado);
+      const io = req.app.get("io");
+      if (io) {
+        io.emit("nuevoTicket", ticketCreado);
+      }
 
       res.status(201).json({
         message: "Ticket creado correctamente",
-        ticketId
+        ticketId,
+        prioridad_original: prioridad_usuario,
+        prioridad_final: prioridadFinal,
+        urgencia_detectada: Boolean(urgencia),
+        analisis_ia: resultadoIA
+          ? {
+              tipo_sugerido: resultadoIA.tipo_sugerido || tipo,
+              prioridad_sugerida: resultadoIA.prioridadSugerida || prioridad_usuario,
+              urgencia_detectada: Boolean(urgencia),
+              palabras_clave: resultadoIA.palabrasClave || "",
+            }
+          : null,
       });
-
     } catch (error) {
       console.error(error);
       res.status(500).json({ message: "Error al crear ticket" });

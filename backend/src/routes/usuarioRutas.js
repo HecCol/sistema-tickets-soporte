@@ -10,7 +10,7 @@ router.post(
   requireDepartamento,
   async (req, res) => {
     try {
-      const { asunto, descripcion, tipo, prioridad_usuario, sistema_afectado } = req.body;
+      const { asunto, descripcion, tipo, prioridad_usuario, sistema_afectado, usar_ia } = req.body;
       const departamento_id = req.usuario.id;
 
       if (!asunto || !descripcion || !tipo || !prioridad_usuario) {
@@ -21,23 +21,25 @@ router.post(
       let prioridadFinal = prioridad_usuario;
       let urgencia = 0;
 
-      try {
-        resultadoIA = await analizarTicket({
-          asunto,
-          descripcion,
-          tipo,
-          prioridad_usuario,
-          sistema_afectado,
-        });
+      if (usar_ia) {
+        try {
+          resultadoIA = await analizarTicket({
+            asunto,
+            descripcion,
+            tipo,
+            prioridad_usuario,
+            sistema_afectado,
+          });
 
-        if (resultadoIA?.urgenciaDetectada) {
-          prioridadFinal = resultadoIA.prioridadSugerida || "Alta";
-          urgencia = 1;
-        } else if (resultadoIA?.prioridadSugerida) {
-          prioridadFinal = resultadoIA.prioridadSugerida;
+          if (resultadoIA?.urgenciaDetectada) {
+            prioridadFinal = resultadoIA.prioridadSugerida || "Alta";
+            urgencia = 1;
+          } else if (resultadoIA?.prioridadSugerida) {
+            prioridadFinal = resultadoIA.prioridadSugerida;
+          }
+        } catch (iaError) {
+          console.error("Error IA:", iaError.message);
         }
-      } catch (iaError) {
-        console.error("Error IA:", iaError.message);
       }
 
       const [result] = await pool.query(
@@ -94,11 +96,11 @@ router.post(
         urgencia_detectada: Boolean(urgencia),
         analisis_ia: resultadoIA
           ? {
-              tipo_sugerido: resultadoIA.tipo_sugerido || tipo,
-              prioridad_sugerida: resultadoIA.prioridadSugerida || prioridad_usuario,
-              urgencia_detectada: Boolean(urgencia),
-              palabras_clave: resultadoIA.palabrasClave || "",
-            }
+            tipo_sugerido: resultadoIA.tipo_sugerido || tipo,
+            prioridad_sugerida: resultadoIA.prioridadSugerida || prioridad_usuario,
+            urgencia_detectada: Boolean(urgencia),
+            palabras_clave: resultadoIA.palabrasClave || "",
+          }
           : null,
       });
     } catch (error) {

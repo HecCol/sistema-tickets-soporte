@@ -11,6 +11,11 @@ const usuarioRutas = require("./routes/usuarioRutas");
 
 const app = express();
 
+
+//APIS CONTRASEÑAS
+const passwordRoutes = require("./routes/passwordRoutes");
+
+app.use(express.json());
 // CORS BIEN CONFIGURADO
 app.use(
   cors({
@@ -19,7 +24,6 @@ app.use(
   })
 );
 
-app.use(express.json());
 app.use(cookieParser());
 
 /* ========================
@@ -57,6 +61,8 @@ app.use("/api/auth", authRoutes);
 //app.use("/admin/tickets", ticketsRoutes);
 app.use("/api/tickets", ticketsRoutes);
 
+// Rutas de contraseñas
+app.use("/api/auth", passwordRoutes);
 
 app.use("/api/usuario", usuarioRutas);
 
@@ -66,8 +72,6 @@ Yo estoy puesto pa ti y tú te me quitas
 Diablo, qué piquete la chamaquita
   `);
 });
-
-
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
   console.log(`Servidor corriendo en puerto ${PORT}`);

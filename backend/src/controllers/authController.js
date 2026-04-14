@@ -67,3 +67,17 @@ exports.logout = (req, res) => {
 
   res.json({ success: true });
 };
+
+exports.me = async (req, res) => {
+  try {
+    res.json({
+      usuario: {
+        id: req.usuario.id,
+        nombre: req.usuario.nombre,
+        rol: req.usuario.rol,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error del servidor" });
+  }
+};

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Mail, Lock } from "lucide-react";
+import Link from "next/link";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -112,7 +113,14 @@ export default function LoginPage() {
             required
           />
         </div>
-
+            <div className="flex justify-end mb-6">
+      <Link
+        href="/forgot-password"
+        className="text-sm text-indigo-300 hover:text-white transition-colors"
+      >
+        ¿Olvidaste tu contraseña?
+      </Link>
+    </div>
         {/* Botón */}
         <button
           type="submit"

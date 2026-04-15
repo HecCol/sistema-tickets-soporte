@@ -6,8 +6,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { Menu, X, LayoutDashboard, Archive, LogOut } from "lucide-react";
-
+import { useIdleLogout } from "@/lib/useIdleLogout";
 export default function AdminLayout({ children }) {
+    useIdleLogout();
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);

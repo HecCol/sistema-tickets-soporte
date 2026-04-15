@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { formatDate } from "@/utils/formatDate";
 import { Search, Filter } from "lucide-react";
 import socket from "@/lib/socket";
-
 export default function AdminTicketsPage() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
